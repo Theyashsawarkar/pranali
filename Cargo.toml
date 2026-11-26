@@ -1,0 +1,18 @@
+[package]
+name = "pranali"
+version = "0.1.0"
+edition = "2024"
+description = "One tiny stdio pipe from any AI agent's MCP client to a tool's long-running daemon"
+license = "MIT"
+repository = "https://github.com/Theyashsawarkar/pranali"
+publish = false
+rust-version = "1.88"
+
+[dependencies]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

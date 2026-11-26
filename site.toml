@@ -1,0 +1,11 @@
+# The project website (docs/, GitHub Pages): built by scripts/build-site.py
+name = "pranali"
+sanskrit = "प्रणाली"
+meaning = "channel, conduit"
+tagline = "One tiny pipe from any AI agent to a tool's long-running daemon."
+color = "sky"
+kind = "MCP pipe for AI agents"
+logo = "assets/logo.svg"
+shloka = "आपूर्यमाणमचलप्रतिष्ठं समुद्रमापः प्रविशन्ति यद्वत् ।\nतद्वत्कामा यं प्रविशन्ति सर्वे स शान्तिमाप्नोति न कामकामी ॥"
+shloka_meaning = "As the waters enter the ocean, which is filled from every side yet stays unmoved in its place, so the one whom all desires enter attains peace, not the one who desires desires."
+shloka_source = "Bhagavad Gītā 2.70"
