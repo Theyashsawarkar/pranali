@@ -98,9 +98,11 @@ The full contract, daemon side included, is
    (code `-32001`); pranali reconnects (100 ms doubling to 2 s, rounds of
    60 s), replays the agent's `initialize` under its own id, waits for its
    answer (and swallows it), replays `initialized`, and only then sends what
-   queued up meanwhile. The agent never re-initializes. A daemon that
-   accepts and closes at once can't make it spin: the backoff only resets
-   once a reconnect has completed.
+   queued up meanwhile. The agent never re-initializes. Calls that only
+   queued and never reached a daemon get `-32002` ("not run, retry it")
+   instead. A daemon that accepts and closes, or that crashes right after
+   the handshake, can't make it spin: the backoff only resets once a
+   reconnected session has stayed up for 10 s.
 3. **Endings.** pranali exits only when the agent closes stdin: it
    half-closes the socket and still copies the daemon's last answers for up
    to 5 s. A closed stdout ends it quietly.

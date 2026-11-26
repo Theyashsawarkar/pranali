@@ -19,6 +19,9 @@ use crate::path;
 pub const QUEUE_MAX: usize = 64;
 /// Ids of the daemon's requests to the agent from dead sessions, remembered at most.
 const DEAD_MAX: usize = 1024;
+/// A reconnected session must stay up this long before the backoff resets,
+/// so a daemon that answers the handshake and then dies can't make pranali spin.
+const STABLE: Duration = Duration::from_secs(10);
 const FIRST_DELAY: Duration = Duration::from_millis(100);
 const MAX_DELAY: Duration = Duration::from_secs(2);
 /// The environment a daemon may use for an agent: its terminal, its display, its PATH.
@@ -198,6 +201,8 @@ pub struct Pipe {
     round_end: Instant,
     /// The next wait between attempts; back to 100 ms only once a reconnect completed.
     delay: Duration,
+    /// When the current session went live.
+    live_since: Instant,
     queue: VecDeque<(Vec<u8>, Option<Id>)>,
     /// Requests the daemon has and hasn't answered, in the order sent.
     pending: Vec<Id>,
@@ -222,6 +227,7 @@ impl Pipe {
             gen_: 0,
             phase: Phase::Live,
             delay: FIRST_DELAY,
+            live_since: Instant::now(),
             queue: VecDeque::new(),
             pending: Vec::new(),
             server_live: Vec::new(),
@@ -265,8 +271,14 @@ impl Pipe {
         }
     }
 
+    /// A request a daemon had when it went away: it may or may not have run.
     fn error(&self, id: &Id) {
         out(&json::restarted_error(&id.raw, &self.cfg.tool));
+    }
+
+    /// A request that only ever queued: no daemon saw it, retrying is safe.
+    fn not_run(&self, id: &Id) {
+        out(&json::not_run_error(&id.raw, &self.cfg.tool));
     }
 
     fn say(&mut self, msg: String) {
@@ -303,7 +315,7 @@ impl Pipe {
         let id = if kind == Kind::Request { m.id } else { None };
         if self.queue.len() >= QUEUE_MAX {
             if let Some(id) = &id {
-                self.error(id);
+                self.not_run(id);
             }
             return;
         }
@@ -351,7 +363,7 @@ impl Pipe {
         }
         for (_, id) in std::mem::take(&mut self.queue) {
             if let Some(id) = id {
-                self.error(&id);
+                self.not_run(&id);
             }
         }
         process::exit(0);
@@ -451,6 +463,9 @@ impl Pipe {
     /// The live session ended: what it had gets the error, then reconnect.
     fn lose(&mut self) {
         self.close();
+        if self.live_since.elapsed() >= STABLE {
+            self.delay = FIRST_DELAY;
+        }
         for id in std::mem::take(&mut self.pending) {
             self.error(&id);
         }
@@ -516,10 +531,11 @@ impl Pipe {
         }
     }
 
-    /// The reconnect completed: the backoff resets and what queued up goes, in order.
+    /// The reconnect completed: what queued up goes, in order. The backoff resets
+    /// only once this session has stayed up for STABLE (see `lose`).
     fn complete(&mut self) {
         self.phase = Phase::Live;
-        self.delay = FIRST_DELAY;
+        self.live_since = Instant::now();
         self.last_error = None;
         while matches!(self.phase, Phase::Live) {
             let Some((line, _)) = self.queue.pop_front() else { break };
@@ -533,7 +549,7 @@ impl Pipe {
         self.close();
         for (_, id) in std::mem::take(&mut self.queue) {
             if let Some(id) = id {
-                self.error(&id);
+                self.not_run(&id);
             }
         }
         self.say(format!(

@@ -86,8 +86,10 @@ passes them through unchanged, and retrying them is safe.
 ## pranali's state machine
 
 - Copies stdin → socket and socket → stdout line by line, tracking request
-  ids it forwarded (number and string ids are distinct; `null`/absent = a
-  notification; batch arrays are forwarded and not tracked).
+  ids it forwarded (number and string ids are distinct; a string id is
+  compared by its decoded value, so `"a<b"` and `"a\u003cb"` are the same
+  id; `null`/absent = a notification; batch arrays are forwarded and not
+  tracked).
 - Remembers the agent's raw `initialize` request line and its
   `notifications/initialized` line.
 - **Socket closes while stdin is open:** every forwarded, unanswered request
@@ -99,20 +101,46 @@ passes them through unchanged, and retrying them is safe.
   Then reconnect: backoff 100 ms doubling to 2 s; a round lasts 60 s.
   After connecting: hello, then replay `initialize` with id
   `"pranali-reinit-N"`, **wait for its response** (swallow it), replay
-  `initialized`, then send queued messages in order. The backoff resets
-  only after a reconnect completed (hello ok + reinit answered), so a
-  daemon that accepts and closes cannot make it spin.
+  `initialized`, then send queued messages in order. The first redial after
+  a session is lost waits the current delay; a new round started by the
+  agent's request dials at once. The backoff resets only after a
+  reconnected session has stayed up for 10 s, so neither a daemon that
+  accepts and closes nor one that completes hello + reinit and then dies
+  can make it spin (the delay keeps growing to 2 s).
 - While reconnecting, requests and notifications from stdin queue (max 64;
-  beyond that requests get the error at once). Responses the agent sends to
-  server→client requests of the dead session are dropped, not queued.
-- A whole round without success: queued requests get the error; the next
+  beyond that requests are refused at once, see below). Responses the agent
+  sends to server→client requests of the dead session are dropped, not
+  queued, even after a new session is up.
+- A whole round without success: queued requests are refused; the next
   request from stdin starts a new round. pranali exits only on stdin EOF.
+- **Requests never written to any daemon** (queued when a round fails,
+  past the 64 limit, or queued at stdin EOF while reconnecting) did not
+  run, so they get a different error, safe to retry:
+
+      {"jsonrpc":"2.0","id":<same>,"error":{"code":-32002,
+       "message":"<tool> is unavailable; this call was not run, retry it"}}
+
+  `-32001` is only for requests actually forwarded to a daemon that then
+  went away.
 - **stdin EOF:** half-close the socket's write side, keep copying the
   daemon's remaining answers for up to 5 s (or until it closes), then exit 0.
+  At stdin EOF while reconnecting, queued requests get `-32002` and pranali
+  exits 0.
   (Daemons keep answering owed calls for up to 10 s after the half-close;
   pranali's own wait stays 5 s.)
 - SIGPIPE on stdout: exit quietly. No threads busy-waiting: 0 wakeups when
   idle.
+
+### Startup details
+
+- The first hello answer may take up to 30 s (a socket-activated daemon may
+  still be starting); mid-session the wait is bounded by the round.
+- A missing socket directory counts as "no daemon".
+- A refused directory (wrong owner, mode, not a directory) or a path over
+  107 bytes: pranali prints the reason on stderr, then runs `--fallback` if
+  given (the in-process server never touches the socket), else exits 1.
+- `PRANALI_ROUND_MS` and `PRANALI_DRAIN_MS` shorten the 60 s round and the
+  5 s drain; they exist for tests only.
 
 ## Daemon side checklist
 

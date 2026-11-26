@@ -278,6 +278,18 @@ pub fn restarted_error(raw_id: &[u8], tool: &str) -> Vec<u8> {
     out
 }
 
+/// The JSON-RPC error a request gets when it only ever queued: no daemon saw it.
+pub fn not_run_error(raw_id: &[u8], tool: &str) -> Vec<u8> {
+    let msg = format!("{tool} is unavailable; this call was not run, retry it");
+    let mut out = Vec::with_capacity(100 + raw_id.len());
+    out.extend_from_slice(b"{\"jsonrpc\":\"2.0\",\"id\":");
+    out.extend_from_slice(raw_id);
+    out.extend_from_slice(b",\"error\":{\"code\":-32002,\"message\":");
+    out.extend_from_slice(quote(&msg).as_bytes());
+    out.extend_from_slice(b"}}\n");
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -375,6 +387,11 @@ mod tests {
             "{\"jsonrpc\":\"2.0\",\"id\":\"q\",\"error\":{\"code\":-32001,\"message\":\"narada restarted while this \
              call was running: it may or may not have happened. Check (e.g. its log or the sent items) before \
              retrying.\"}}\n"
+        );
+        assert_eq!(
+            String::from_utf8(not_run_error(b"5", "narada")).unwrap(),
+            "{\"jsonrpc\":\"2.0\",\"id\":5,\"error\":{\"code\":-32002,\"message\":\"narada is unavailable; this call \
+             was not run, retry it\"}}\n"
         );
         let m = parse(&e);
         assert_eq!(m.id.as_ref().unwrap().key, IdKey::Str("q".into()));

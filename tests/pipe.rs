@@ -23,6 +23,13 @@ fn restarted(id: &str, tool: &str) -> String {
     )
 }
 
+fn not_run(id: &str, tool: &str) -> String {
+    format!(
+        "{{\"jsonrpc\":\"2.0\",\"id\":{id},\"error\":{{\"code\":-32002,\"message\":\"{tool} is unavailable; \
+         this call was not run, retry it\"}}}}"
+    )
+}
+
 /// A fresh 0700 directory for one test.
 fn dir(name: &str) -> PathBuf {
     let d = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -45,6 +52,8 @@ enum Mode {
     AcceptClose,
     /// Answers `initialize` after this many ms.
     SlowInit(u64),
+    /// Completes the handshake (hello, `initialize`, `initialized`), then dies: a crash loop.
+    InitThenClose,
 }
 
 #[derive(Clone, Debug)]
@@ -116,6 +125,10 @@ fn serve(s: UnixStream, conn: usize, mode: Mode, log: Arc<Mutex<Vec<Rec>>>) {
         }
         let line = line.trim_end().to_string();
         rec(&line);
+        if mode == Mode::InitThenClose && line.contains("notifications/initialized") {
+            let _ = s.shutdown(std::net::Shutdown::Both);
+            return;
+        }
         let (Some(id), Some(method)) = (field(&line, "id"), field(&line, "method")) else {
             continue;
         };
@@ -522,6 +535,43 @@ fn accept_then_close_does_not_spin() {
 }
 
 #[test]
+fn crash_loop_after_handshake_does_not_spin() {
+    let d = dir("crashloop");
+    let sock = d.join("mcp.sock");
+    let mut d1 = Daemon::start(&sock, Mode::Ok);
+    let mut p = Pipe::spawn(&sock, &["narada"], &[]);
+    p.init();
+    d1.kill();
+    // Each reconnect completes (hello ok, reinit answered), then the daemon dies at once:
+    // the backoff keeps growing, since no session stays up for 10 s.
+    let d2 = Daemon::start(&sock, Mode::InitThenClose);
+    thread::sleep(Duration::from_millis(3000));
+    let n = d2.accepts.load(Ordering::SeqCst);
+    assert!((3..=7).contains(&n), "{n} reconnects in 3 s");
+    let answered = d2
+        .lines()
+        .iter()
+        .filter(|r| r.line.starts_with("-> ") && r.line.contains("pranali-reinit-"))
+        .count();
+    assert!(answered >= 3, "the handshakes completed: {answered}");
+}
+
+#[test]
+fn stdin_eof_while_reconnecting_fails_queued_as_not_run() {
+    let d = dir("eofqueued");
+    let sock = d.join("mcp.sock");
+    let mut d1 = Daemon::start(&sock, Mode::Ok);
+    let mut p = Pipe::spawn(&sock, &["narada"], &[]);
+    p.init();
+    d1.kill();
+    thread::sleep(Duration::from_millis(100));
+    p.send(&req("11", "echo"));
+    p.close_stdin();
+    assert_eq!(p.expect(), not_run("11", "narada"));
+    assert_eq!(p.wait(Duration::from_secs(3)).unwrap().code(), Some(0));
+}
+
+#[test]
 fn failed_round_then_retry_on_next_request() {
     let d = dir("round");
     let sock = d.join("mcp.sock");
@@ -533,7 +583,8 @@ fn failed_round_then_retry_on_next_request() {
     thread::sleep(Duration::from_millis(100));
     p.send(&req("\"q9\"", "echo"));
     let t = Instant::now();
-    assert_eq!(p.expect(), restarted("\"q9\"", "narada"));
+    // Never written to a daemon: "not run", safe to retry.
+    assert_eq!(p.expect(), not_run("\"q9\"", "narada"));
     assert!(
         t.elapsed() >= Duration::from_millis(400),
         "queued until the round ended"
@@ -566,7 +617,7 @@ fn queue_overflow_errors_at_once() {
         p.send(r#"{"jsonrpc":"2.0","method":"notifications/progress","params":{}}"#);
     }
     p.send(&req("65", "echo"));
-    assert_eq!(p.recv(Duration::from_millis(500)).unwrap(), restarted("65", "narada"));
+    assert_eq!(p.recv(Duration::from_millis(500)).unwrap(), not_run("65", "narada"));
 }
 
 #[test]
@@ -638,8 +689,9 @@ fn fallback_at_startup_only() {
     );
     p.init();
     d1.kill();
+    thread::sleep(Duration::from_millis(100));
     p.send(&req("5", "echo"));
-    assert_eq!(p.expect(), restarted("5", "narada"));
+    assert_eq!(p.expect(), not_run("5", "narada"));
     thread::sleep(Duration::from_millis(300));
     assert!(!marker.exists());
     assert!(p.child.try_wait().unwrap().is_none(), "pranali exits only on stdin EOF");
