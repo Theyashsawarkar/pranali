@@ -2,6 +2,10 @@
 
 Newest first. Releases are tags (`vX.Y.Z`) with `version` in Cargo.toml bumped to match.
 
+## Unreleased
+
+- The website's `docs/CNAME` ends with a newline again, as `scripts/build-site.py` writes it (it was re-set on GitHub to fix the HTTPS certificate, without one, and `make check` failed on it).
+
 ## v0.1.0 -- 2026-11-26
 
 - **First release**: one tiny stdio pipe (`pranali <tool>`) from any AI agent's MCP client to a tool's long-running daemon, replacing narada's, darshan's, sutradhar's and ekatva's own pipes. Implements docs/PROTOCOL.md v1: the hello both ways (agent, pid, cwd and the agent's terminal and display), the socket path rules (`$PRANALI_SOCKET`, `$XDG_RUNTIME_DIR/<tool>/mcp.sock`, a state-dir fallback) with a refusal of any directory that isn't yours alone, `--fallback` at startup only.
