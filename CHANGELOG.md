@@ -4,6 +4,7 @@ Newest first. Releases are tags (`vX.Y.Z`) with `version` in Cargo.toml bumped t
 
 ## Unreleased
 
+- Tests keep their sockets in the system temp dir, so a deep checkout no longer makes a socket path too long for the path rules' test; CI (GitHub Actions) runs fmt, clippy, the tests, the build and the website check.
 - Website: pranali joins the family list in the footer; the site builder passes ruff.
 - The website's `docs/CNAME` ends with a newline again, as `scripts/build-site.py` writes it (it was re-set on GitHub to fix the HTTPS certificate, without one, and `make check` failed on it).
 

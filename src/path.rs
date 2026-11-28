@@ -111,9 +111,9 @@ mod tests {
     }
 
     fn tmp(name: &str) -> PathBuf {
-        let d = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("target/tmp")
-            .join(format!("path-{name}-{}", std::process::id()));
+        // The system temp dir, not the checkout: a deep checkout made the
+        // socket path in these tests longer than a unix socket allows.
+        let d = std::env::temp_dir().join(format!("pranali-path-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d

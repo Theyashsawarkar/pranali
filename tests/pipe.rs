@@ -1,6 +1,6 @@
 //! pranali against a fake daemon: the hello, sessions, restarts, rounds,
 //! drains and fallbacks of docs/PROTOCOL.md. Every test works in its own
-//! directory under target/tmp, through PRANALI_SOCKET.
+//! directory under the system temp dir, through PRANALI_SOCKET.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -32,9 +32,9 @@ fn not_run(id: &str, tool: &str) -> String {
 
 /// A fresh 0700 directory for one test.
 fn dir(name: &str) -> PathBuf {
-    let d = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("target/tmp")
-        .join(format!("{name}-{}", std::process::id()));
+    // The system temp dir, not the checkout: a deep checkout made socket
+    // paths longer than a unix socket allows (108 bytes).
+    let d = std::env::temp_dir().join(format!("pranali-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
     fs::set_permissions(&d, fs::Permissions::from_mode(0o700)).unwrap();

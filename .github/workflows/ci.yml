@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Format and lint
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+      - name: Tests
+        run: cargo test --release
+      - name: Build and CLI
+        run: |
+          cargo build --release --locked
+          ./target/release/pranali --version
+      - name: Website is up to date
+        run: python3 scripts/build-site.py --check
