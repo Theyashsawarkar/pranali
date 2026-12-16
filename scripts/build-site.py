@@ -243,11 +243,16 @@ def tiro(text):
             open(ttf, "wb").write(r.read())
     try:
         from fontTools import subset
-        opts = subset.Options(); opts.flavor = "woff2"; opts.layout_features = ["*"]
+        opts = subset.Options()
+        opts.flavor = "woff2"
+        opts.layout_features = ["*"]
         f = subset.load_font(ttf, opts)
-        s = subset.Subsetter(opts); s.populate(text=text + "।॥ "); s.subset(f)
+        s = subset.Subsetter(opts)
+        s.populate(text=text + "।॥ ")
+        s.subset(f)
         import io
-        buf = io.BytesIO(); subset.save_font(f, buf, opts)
+        buf = io.BytesIO()
+        subset.save_font(f, buf, opts)
         return buf.getvalue()
     except ImportError:
         return open(ttf, "rb").read()
@@ -259,7 +264,7 @@ def svg(body, size=18, cls="ic", fill="none"):
             f'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{body}</svg>')
 
 
-I = {
+ICON = {
     "tour": '<rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10 9.5v5l4.5-2.5Z" fill="currentColor"/>',
     "features": '<path d="M12 3.5l2.4 5 5.4.6-4 3.7 1.1 5.4L12 15.5l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6Z"/>',
     "install": '<path d="M12 4v11M7 10.5l5 5 5-5"/><path d="M5 20h14"/>',
@@ -286,7 +291,7 @@ ORBS = ["keys", "live", "file"]
 
 
 def fl(cls, href, label, icon):
-    return (f'<a class="fl {cls}" href="{href}" aria-label="{label}"><span class="ic">{svg(I[icon], 17, "")}</span>'
+    return (f'<a class="fl {cls}" href="{href}" aria-label="{label}"><span class="ic">{svg(ICON[icon], 17, "")}</span>'
             f'<span class="lb" aria-hidden="true"><span class="t">{label}</span></span></a>')
 
 
@@ -313,7 +318,8 @@ def bullets(text):
         elif cur is not None and line.startswith("  ") and line.strip():
             cur += " " + line.strip()
         elif cur is not None and not line.strip():
-            items.append(cur); cur = None
+            items.append(cur)
+            cur = None
     if cur is not None:
         items.append(cur)
     return items
@@ -402,7 +408,7 @@ document.documentElement.classList.add("js");setTimeout(function(){{document.doc
 
 def tab(href, icon, label, on=False):
     cur = ' class="on" aria-current="page"' if on else ""
-    return f'    <a href="{href}"{cur}>{svg(I[icon])}<span class="lb">{label}</span></a>\n'
+    return f'    <a href="{href}"{cur}>{svg(ICON[icon])}<span class="lb">{label}</span></a>\n'
 
 
 def extra_tabs(meta, depth, active=""):
@@ -462,7 +468,7 @@ def home_page(meta, md, changelog, adrs, has_guide_sections, assets):
     <div class="pitch">
       <p class="lead">{inline(lead, link)}</p>
       <p class="more">{inline(more, link)}</p>
-      <div class="cta"><a class="btn primary" href="#install">Install {esc(name)}</a>{'<a class="btn" href="try.html">Try it in your browser</a>' if meta.get("demo") else f'<a class="btn" href="#features">See what it does</a>'}</div>
+      <div class="cta"><a class="btn primary" href="#install">Install {esc(name)}</a>{'<a class="btn" href="try.html">Try it in your browser</a>' if meta.get("demo") else '<a class="btn" href="#features">See what it does</a>'}</div>
     </div>
     {figure}
   </div>
@@ -477,7 +483,7 @@ def home_page(meta, md, changelog, adrs, has_guide_sections, assets):
             if m:
                 ideas.append({"title": m.group(1).rstrip(":"), "text": first_sentence(m.group(2))})
     idea_html = "".join(
-        f'<div class="idea"><span class="orb" aria-hidden="true">{svg(I[i.get("icon") or ORBS[k % 3]], 22, "")}</span>'
+        f'<div class="idea"><span class="orb" aria-hidden="true">{svg(ICON[i.get("icon") or ORBS[k % 3]], 22, "")}</span>'
         f'<h3>{inline(i["title"], link)}</h3><p>{inline(i["text"], link)}</p></div>' for k, i in enumerate(ideas[:3]))
     why = (f"""<section id="why" class="block" aria-labelledby="why-h">
     <div class="head"><h2 id="why-h">{esc(meta.get("why_title", "Made to stay out of your way"))}</h2><p>{inline(meta.get("why_text", f"What {name} is built around."), link)}</p></div>
@@ -498,7 +504,7 @@ def home_page(meta, md, changelog, adrs, has_guide_sections, assets):
     # install: with kosha (Vayu's package manager) or by hand, then what it needs
     inst = section(md, "Install")
     hand = meta.get("install_hand") or code_block(section(md, "Install") if not section(inst, "Install") else section(inst, "Install")) or code_block(inst)
-    hand = "\n".join(l for l in hand.splitlines() if l.strip() and not l.strip().startswith("#")).strip()
+    hand = "\n".join(ln for ln in hand.splitlines() if ln.strip() and not ln.strip().startswith("#")).strip()
     hand_first = re.sub(r"\s+#.*$", "", hand.splitlines()[0]) if hand else f"git clone {GH}/{name}"
     reqs = bullets(section(inst, "Requirements"))[:3]
     kosha_cmd = meta.get("install_kosha", f"kosha install {name}")
@@ -519,7 +525,7 @@ def home_page(meta, md, changelog, adrs, has_guide_sections, assets):
     does_html = "".join(f'<p class="row"><i class="ok" aria-hidden="true">✓</i><span>{inline(d, link)}</span></p>' for d in does[:3])
     trouble = "guide.html#troubleshooting" if section(md, "Troubleshooting") else f"{GH}/{name}/issues"
     install = f"""<section id="install" class="block" aria-labelledby="install-h">
-    <div class="head"><h2 id="install-h">Install {esc(name)}</h2><p>{inline(meta.get("install_text", f"One line with kosha, or by hand from the repository."), link)}</p></div>
+    <div class="head"><h2 id="install-h">Install {esc(name)}</h2><p>{inline(meta.get("install_text", "One line with kosha, or by hand from the repository."), link)}</p></div>
     {cards}
     <div class="checks">
       {f'<div><h3>You need</h3>{need}</div>' if need else ""}
@@ -672,8 +678,8 @@ def build():
     clean = re.sub(r"(?m)^# .*\n", "", clean, count=1)
     vers = versions(open(os.path.join(ROOT, "CHANGELOG.md")).read()) if os.path.exists(os.path.join(ROOT, "CHANGELOG.md")) else []
     changelog = []
-    for v, date, body in vers:
-        first = next((b for b in bullets(body)), "") or next((l for l in body.splitlines() if l.strip() and not l.startswith("#")), "")
+    for v, _date, body in vers:
+        first = next((b for b in bullets(body)), "") or next((ln for ln in body.splitlines() if ln.strip() and not ln.startswith("#")), "")
         changelog.append((v if v[0:1] in "vU" else "v" + v, first[:120]))
     adrdir = os.path.join(ROOT, "docs", "adr")
     adrs = sorted(f for f in os.listdir(adrdir) if re.match(r"\d{4}-.+\.md$", f)) if os.path.isdir(adrdir) else []
