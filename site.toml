@@ -9,3 +9,22 @@ logo = "assets/logo.svg"
 shloka = "आपूर्यमाणमचलप्रतिष्ठं समुद्रमापः प्रविशन्ति यद्वत् ।\nतद्वत्कामा यं प्रविशन्ति सर्वे स शान्तिमाप्नोति न कामकामी ॥"
 shloka_meaning = "As the waters enter the ocean, which is filled from every side yet stays unmoved in its place, so the one whom all desires enter attains peace, not the one who desires desires."
 shloka_source = "Bhagavad Gītā 2.70"
+
+# the home page (scripts/build-site.py): the pitch and three ideas
+lead = "One small pipe between AI agents and tools."
+more = "pranali replaces four per-tool pipes that did the same job (narada's, darshan's, sutradhar's and ekatva's) with one: one hello, one reconnect logic. Rust, standard library only: a ~400 KB binary that uses about 170 KB of memory and never wakes up while idle."
+
+[[ideas]]
+title = "One pipe, not four"
+text = "Every agent-facing tool talks through the same one."
+icon = "layers"
+
+[[ideas]]
+title = "Tiny"
+text = "About 400 KB on disk and 170 KB of memory."
+icon = "bolt"
+
+[[ideas]]
+title = "Asleep when idle"
+text = "It never wakes up while nothing is happening."
+icon = "live"

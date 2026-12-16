@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The guide · pranali</title>
+<meta name="description" content="One tiny pipe from any AI agent to a tool&#x27;s long-running daemon.">
+<meta name="theme-color" content="#000000">
+<meta property="og:title" content="The guide · pranali">
+<meta property="og:description" content="One tiny pipe from any AI agent to a tool&#x27;s long-running daemon.">
+<meta property="og:image" content="https://pranali.theyashsawarkar.dev/assets/tour/poster.webp">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/tiro-vayu.woff2" as="font" type="font/woff2" crossorigin>
+<script>/* the page waits, hidden, for its fonts (home.js then adds "ready"); if that never comes, show it anyway */
+document.documentElement.classList.add("js");setTimeout(function(){document.documentElement.classList.add("ready")},2500)</script>
+<link rel="stylesheet" href="assets/home.css">
+<script src="assets/home.js" defer></script>
+</head>
+<body id="top">
+<canvas class="breeze" aria-hidden="true"></canvas>
+<header class="doc-head wrap">
+  <a class="brand" href="index.html" aria-label="pranali, home"><img class="logo tile" src="assets/logo.svg" alt="" width="56" height="56"><span aria-hidden="true">pranali</span></a>
+  <h1>The guide</h1>
+  <p class="sub">One tiny pipe from any AI agent to a tool's long-running daemon.</p>
+</header>
+<main class="doc wrap">
+  <nav class="toc glass" aria-label="On this page"><p>On this page</p><a href="#install" class="l2">Install</a><a href="#use-it-in-an-agent" class="l2">Use it in an agent</a><a href="#how-it-works" class="l2">How it works</a><a href="#numbers" class="l2">Numbers</a><a href="#develop" class="l2">Develop</a><a href="#license" class="l2">License</a></nav>
+  <article class="prose"><blockquote><p><em>Pranali</em> (प्रणाली) is Sanskrit for "channel, conduit": the channel every agent's stream runs through to reach a tool's daemon.</p></blockquote>
+<p><strong>One tiny stdio pipe from any AI agent's MCP client to a tool's long-running daemon.</strong> An agent (Claude Code, Codex, Gemini CLI, anything that speaks MCP over stdio) runs <code>pranali narada</code>; pranali joins its stdin and stdout to narada's daemon at <code>$XDG_RUNTIME_DIR/narada/mcp.sock</code>, and keeps the agent's session alive across the daemon's restarts.</p>
+<p>It replaces four per-tool pipes that did the same job (narada's, darshan's, sutradhar's and ekatva's) with one implementation, one hello and one reconnect state machine. Rust, standard library only: a ~400 KB binary that sits at about 170 KB of its own memory and never wakes up while idle.</p>
+<h2 id="install"><a class="anchor" href="#install">#</a>Install</h2>
+<p>From <a href="https://github.com/Theyashsawarkar/kosha">kosha</a>:</p>
+<pre class="code" data-lang="sh"><code>kosha install pranali</code></pre>
+<p>Or from source (Rust 1.88 or newer):</p>
+<pre class="code" data-lang="sh"><code>make install          # builds and installs to ~/.local/bin/pranali
+make install PREFIX=/usr/local</code></pre>
+<h2 id="use-it-in-an-agent"><a class="anchor" href="#use-it-in-an-agent">#</a>Use it in an agent</h2>
+<p>Point the agent's MCP server at pranali instead of the tool:</p>
+<pre class="code" data-lang="toml"><code># Codex: ~/.codex/config.toml
+[mcp_servers.narada]
+command = &quot;pranali&quot;
+args = [&quot;narada&quot;]</code></pre>
+<p>Claude Code (<code>.mcp.json</code> or <code>~/.claude.json</code>):</p>
+<pre class="code" data-lang="json"><code>{ &quot;mcpServers&quot;: { &quot;narada&quot;: { &quot;command&quot;: &quot;pranali&quot;, &quot;args&quot;: [&quot;narada&quot;] } } }</code></pre>
+<pre class="code" data-lang=""><code>pranali &lt;tool&gt; [--agent NAME] [--fallback CMD ARGS...]</code></pre>
+<ul><li><code>&lt;tool&gt;</code>: the tool's name, <code>[a-z][a-z0-9-]{0,31}</code>.</li><li><code>--agent NAME</code>: the agent's label for the daemon (default <code>$PRANALI_AGENT</code>, else <code>agent</code>).</li><li><code>--fallback CMD ...</code>: the rest of the arguments; run in pranali's place when no daemon can be reached at startup (only then). A tool's own <code>&lt;tool&gt; mcp</code> uses it: <code>pranali narada --fallback narada mcp --in-process</code>. Without it, pranali says <code>no daemon at &lt;path&gt; (systemctl --user start &lt;tool&gt;-mcp.socket)</code> and exits 1.</li></ul>
+<p>The socket is <code>$PRANALI_SOCKET</code> if set, else <code>$XDG_RUNTIME_DIR/&lt;tool&gt;/mcp.sock</code>, else <code>${XDG_STATE_HOME:-~/.local/state}/&lt;tool&gt;/run/mcp.sock</code>. A daemon run with a state directory of its own (darshan's <code>DARSHAN_HOME</code>, say) is reached by setting <code>PRANALI_SOCKET</code> in the agent's MCP config <code>env</code>. pranali refuses a socket whose directory isn't yours alone (a real directory owned by you, mode 0700: never a shared <code>/tmp</code>), and paths over 107 bytes.</p>
+<h2 id="how-it-works"><a class="anchor" href="#how-it-works">#</a>How it works</h2>
+<p>The full contract, daemon side included, is <a href="https://github.com/Theyashsawarkar/pranali/blob/main/docs/PROTOCOL.md">docs/PROTOCOL.md</a>. In short:</p>
+<ol><li><strong>Hello.</strong> pranali sends one JSON line before MCP: who it is and where the agent runs (<code>tool</code>, <code>agent</code>, <code>pid</code>, <code>cwd</code>, and <code>TMUX</code>, <code>TMUX_PANE</code>, <code>DISPLAY</code>, <code>WAYLAND_DISPLAY</code>, <code>XAUTHORITY</code>, <code>PATH</code> when set), so the daemon can name the agent in its log, open approval popups in the agent's terminal and run commands with its <code>PATH</code>. The daemon answers <code>{&quot;pranali&quot;:1,&quot;ok&quot;:true}</code> (or <code>ok:false</code> and why). Then the connection is plain MCP, one JSON-RPC message per line.</li><li><strong>Restarts.</strong> systemd owns the socket (<code>&lt;tool&gt;-mcp.socket</code>), so during a restart connections wait in its backlog. If the daemon goes away anyway, every call it had gets an error saying it may or may not have happened (code <code>-32001</code>); pranali reconnects (100 ms doubling to 2 s, rounds of 60 s), replays the agent's <code>initialize</code> under its own id, waits for its answer (and swallows it), replays <code>initialized</code>, and only then sends what queued up meanwhile. The agent never re-initializes. Calls that only queued and never reached a daemon get <code>-32002</code> ("not run, retry it") instead. A daemon that accepts and closes, or that crashes right after the handshake, can't make it spin: the backoff only resets once a reconnected session has stayed up for 10 s.</li><li><strong>Endings.</strong> pranali exits only when the agent closes stdin: it half-closes the socket and still copies the daemon's last answers for up to 5 s. A closed stdout ends it quietly.</li></ol>
+<h2 id="numbers"><a class="anchor" href="#numbers">#</a>Numbers</h2>
+<p>Measured on the release build against the test suite's fake daemon (<code>cargo test --release -- --ignored --nocapture measure</code>):</p>
+<div class="table"><table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>binary</td><td>410 KB, stripped, std only</td></tr><tr><td>idle memory</td><td>Rss 2.4 MB (mostly shared libc), Pss_Anon 172 KB</td></tr><tr><td>idle wakeups</td><td>0 over 10 s (every thread blocked in a read)</td></tr><tr><td>start to first <code>initialize</code> answer</td><td>5.0 ms median of 20</td></tr></tbody></table></div>
+<h2 id="develop"><a class="anchor" href="#develop">#</a>Develop</h2>
+<pre class="code" data-lang="sh"><code>make check    # cargo fmt --check, clippy -D warnings, all tests
+make build    # target/release/pranali
+python3 scripts/build-site.py   # the website in docs/, after README or CHANGELOG changes</code></pre>
+<p>The tests run pranali against a fake daemon in their own directories under <code>target/tmp</code> (via <code>PRANALI_SOCKET</code>): hello, refusals, two pipes at once, a daemon killed mid-call, accept-then-close, a failed round, the stdin drain, the fallback, the directory check, megabyte lines, string and number ids. <code>PRANALI_ROUND_MS</code> and <code>PRANALI_DRAIN_MS</code> shorten the 60 s round and the 5 s drain for them; nothing else should set them.</p>
+<h2 id="license"><a class="anchor" href="#license">#</a>License</h2>
+<p><a href="https://github.com/Theyashsawarkar/pranali/blob/main/LICENSE">MIT</a></p></article>
+</main>
+<footer class="signoff">
+  <p class="sig">— Yash</p>
+  <p class="note">Thanks for looking. pranali is one of the tools I use every day in Vayu, and it's free and open source: use it on its own, or with the whole desktop.</p>
+  <div class="row">
+    <span class="small">© 2026 · <a href="https://theyashsawarkar.dev/">Yash Sawarkar</a> · part of <a href="https://vayu.theyashsawarkar.dev/">Vayu</a> · MIT licence</span>
+    <nav class="links" aria-label="Project">
+      <a class="fl gh" href="https://github.com/Theyashsawarkar/pranali" aria-label="GitHub"><span class="ic"><svg class="" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg></span><span class="lb" aria-hidden="true"><span class="t">GitHub</span></span></a>
+      <a class="fl rel" href="https://github.com/Theyashsawarkar/pranali/releases" aria-label="Releases"><span class="ic"><svg class="" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.6V4.5a1 1 0 0 1 1-1h8.1a1 1 0 0 1 .7.3l7.2 7.2a1 1 0 0 1 0 1.4l-8.1 8.1a1 1 0 0 1-1.4 0l-7.2-7.2a1 1 0 0 1-.3-.7Z"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/></svg></span><span class="lb" aria-hidden="true"><span class="t">Releases</span></span></a>
+      <a class="fl bug" href="https://github.com/Theyashsawarkar/pranali/issues" aria-label="Report a problem"><span class="ic"><svg class="" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6.5V5a4 4 0 0 1 8 0v1.5"/><rect x="6" y="6.5" width="12" height="13" rx="6"/><path d="M12 11v8.5M3 12h3M18 12h3M4 7l2.5 1.5M20 7l-2.5 1.5M4 18l2.5-1.5M20 18l-2.5-1.5"/></svg></span><span class="lb" aria-hidden="true"><span class="t">Report a problem</span></span></a>
+    </nav>
+  </div>
+</footer>
+<nav class="dock" aria-label="Sections">
+  <a class="home" href="index.html#top" aria-label="pranali, to the top"><img src="assets/logo.svg" alt="" width="34" height="34"></a>
+  <div class="tabs">
+    <a href="index.html"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10 9.5v5l4.5-2.5Z" fill="currentColor"/></svg><span class="lb">Home</span></a>
+    <a href="guide.html"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5c3-1.3 6.2-1.3 9.5.8 3.3-2.1 6.5-2.1 9.5-.8v13c-3-1.3-6.2-1.3-9.5.8-3.3-2.1-6.5-2.1-9.5-.8Z"/><path d="M12 6.3v13"/></svg><span class="lb">Guide</span></a>
+    <a href="changelog.html"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.6V4.5a1 1 0 0 1 1-1h8.1a1 1 0 0 1 .7.3l7.2 7.2a1 1 0 0 1 0 1.4l-8.1 8.1a1 1 0 0 1-1.4 0l-7.2-7.2a1 1 0 0 1-.3-.7Z"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/></svg><span class="lb">Changelog</span></a>
+    <a href="https://github.com/Theyashsawarkar/pranali"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg><span class="lb">GitHub</span></a>
+  </div>
+</nav>
+</body>
+</html>
