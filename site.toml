@@ -13,6 +13,7 @@ shloka_source = "Bhagavad Gītā 2.70"
 # the home page (scripts/build-site.py): the pitch and three ideas
 lead = "One small pipe between AI agents and tools."
 more = "pranali replaces four per-tool pipes that did the same job (narada's, darshan's, sutradhar's and ekatva's) with one: one hello, one reconnect logic. Rust, standard library only: a ~400 KB binary that uses about 170 KB of memory and never wakes up while idle."
+still = "assets/tour/still.webp"   # on M82, demo data (until its tour is made)
 
 [[ideas]]
 title = "One pipe, not four"
