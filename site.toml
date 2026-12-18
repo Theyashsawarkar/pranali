@@ -29,3 +29,33 @@ icon = "bolt"
 title = "Asleep when idle"
 text = "It never wakes up while nothing is happening."
 icon = "live"
+
+# the tour on the home page (made by ~/dotfiles/tour: make.sh pranali /home/yash/.cache/vayu-tours/wt-pub/pranali); times in seconds
+[tour]
+len = 38
+label = "A 38 second tour of pranali: a tool's daemon, one pipe for any agent, it outlives restarts"
+
+[[tour.chapters]]
+t = 0
+name = "pranali"
+keys = []
+
+[[tour.chapters]]
+t = 5.7
+name = "A tool's daemon"
+keys = []
+
+[[tour.chapters]]
+t = 11.7
+name = "One pipe for any agent"
+keys = []
+
+[[tour.chapters]]
+t = 20.9
+name = "It outlives restarts"
+keys = []
+
+[[tour.chapters]]
+t = 34.1
+name = "Install"
+keys = []
