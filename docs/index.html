@@ -14,7 +14,9 @@
 <link rel="preload" href="assets/fonts/tiro-vayu.woff2" as="font" type="font/woff2" crossorigin>
 <script>/* the page waits, hidden, for its fonts (home.js then adds "ready"); if that never comes, show it anyway */
 document.documentElement.classList.add("js");setTimeout(function(){document.documentElement.classList.add("ready")},2500)</script>
+<link rel="stylesheet" href="assets/alankara/dock.css">
 <link rel="stylesheet" href="assets/home.css">
+<script src="assets/alankara/dock.js" defer></script>
 <script src="assets/home.js" defer></script>
 </head>
 <body id="top">
@@ -85,7 +87,7 @@ document.documentElement.classList.add("js");setTimeout(function(){document.docu
   </div>
 </footer>
 <nav class="dock" aria-label="Sections">
-  <a class="home" href="index.html#top" aria-label="pranali, to the top"><img src="assets/logo.svg" alt="" width="34" height="34"></a>
+  <a class="home on" aria-current="page" href="index.html#top" aria-label="pranali, to the top"><img src="assets/logo.svg" alt="" width="34" height="34"></a>
   <div class="tabs">
     <a href="#tour"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10 9.5v5l4.5-2.5Z" fill="currentColor"/></svg><span class="lb">Tour</span></a>
     <a href="#features"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.4 5 5.4.6-4 3.7 1.1 5.4L12 15.5l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6Z"/></svg><span class="lb">Features</span></a>
